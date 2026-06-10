@@ -2,6 +2,8 @@
 
 A Node.js package for batch processing folders with OpenCode AI SDK.
 
+For detailed configuration documentation, see [CONFIG_GUIDE.md](CONFIG_GUIDE.md).
+
 ## Features
 
 - Extract compressed files (zip, tar, tar.gz, rar, 7z)
