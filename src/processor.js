@@ -145,9 +145,9 @@ class BatchProcessor {
 
   async processFolder(folder) {
     const folderData = this.folderProcessor.process(folder);
-    const parts = this.folderProcessor.buildPrompt(folderData);
+    const prompt = this.folderProcessor.buildPrompt(folderData);
 
-    const scores = await this.agentRunner.gradeFolder(folderData.folderName, parts);
+    const scores = await this.agentRunner.gradeFolder(folderData.folderName, prompt);
 
     const result = {
       folder_name: folderData.folderName,

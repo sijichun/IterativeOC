@@ -1,5 +1,5 @@
 ---
-agent: Build
+agent: build
 model: deepseek/deepseek-v4-flash
 base_url: http://192.168.5.10:4096
 username: opencode
@@ -17,67 +17,41 @@ timeout: 600
 delay_between_folders: 5
 retry_count: 2
 output_csv: scores.csv
-structured_output:
-  type: json_schema
-  schema:
-    type: object
-    properties:
-      stuid:
-        type: number
-        description: 学号
-      name:
-        type: string
-        description: 姓名
-      prompts_score:
-        type: number
-        description: 提示词技巧分 (0-60)
-      prompts_tech_score:
-        type: number
-        description: 提示词专业度分 (0-30)
-      prompts_effort_score:
-        type: number
-        description: 提示词努力度分 (0-30)
-      report_score:
-        type: number
-        description: 报告书写分 (0-20)
-      results_score:
-        type: number
-        description: 预测结果分 (0-20)
-      rmse:
-        type: number
-        description: 均方根误差
-      next_month_predict:
-        type: number
-        description: 下月预测
-      score:
-        type: number
-        description: 总分 (0-100)
-      remark:
-        type: string
-        description: 备注
-    required:
-      - stuid
-      - name
-      - prompts_score
-      - prompts_tech_score
-      - prompts_effort_score
-      - report_score
-      - results_score
-      - rmse
-      - next_month_predict
-      - score
-csv_columns:
-  stuid: "学号"
-  name: "姓名"
-  prompts_score: 提示词技巧
-  prompts_tech_score: 提示词专业度
-  prompts_effort_score: 提示词努力度
-  report_score: 报告书写
-  results_score: 预测结果
-  rmse: 均方根误差
-  next_month_predict: 下月预测
-  score: 总分
-  remark: 备注
+output_fields:
+  stuid:
+    type: number
+    description: 学号
+  name:
+    type: string
+    description: 姓名
+  prompts_score:
+    type: number
+    description: 提示词技巧
+  prompts_tech_score:
+    type: number
+    description: 提示词专业度
+  prompts_effort_score:
+    type: number
+    description: 提示词努力度
+  report_score:
+    type: number
+    description: 报告书写
+  results_score:
+    type: number
+    description: 预测结果
+  rmse:
+    type: number
+    description: 均方根误差
+  next_month_predict:
+    type: number
+    description: 下月预测
+  score:
+    type: number
+    description: 总分
+  remark:
+    type: string
+    description: 备注
+    required: false
 ---
 
 # Prompts

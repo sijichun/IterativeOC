@@ -71,16 +71,16 @@ class FolderProcessor {
       .join('\n\n');
 
     let prompt = this.config.promptTemplate
-      .replace(/\{folder_path\}/g, folderData.folderPath)
-      .replace(/\{folder_name\}/g, folderData.folderName)
-      .replace(/\{folder_contents\}/g, textContents);
+      .replace(/\{folder_path\}/g, () => folderData.folderPath)
+      .replace(/\{folder_name\}/g, () => folderData.folderName)
+      .replace(/\{folder_contents\}/g, () => textContents);
 
     const schemaPrompt = this.buildSchemaPrompt();
     if (schemaPrompt) {
       prompt += '\n\n' + schemaPrompt;
     }
 
-    return [{ type: 'text', text: prompt }];
+    return prompt;
   }
 
   buildSchemaPrompt() {
@@ -98,12 +98,16 @@ class FolderProcessor {
     lines.push('```json');
     lines.push('{');
 
-    for (const [key, value] of Object.entries(props)) {
+    const entries = Object.entries(props);
+    entries.forEach(([key, value], index) => {
       const type = value.type || 'any';
       const desc = value.description || '';
-      const comment = desc ? `  // ${desc}` : '';
-      lines.push(`  "${key}": <${type}>${comment}`);
-    }
+      const optional = !required.includes(key);
+      const note = [desc, optional ? '(optional)' : ''].filter(Boolean).join(' ');
+      const comment = note ? ` // ${note}` : '';
+      const comma = index < entries.length - 1 ? ',' : '';
+      lines.push(`  "${key}": <${type}>${comma}${comment}`);
+    });
 
     lines.push('}');
     lines.push('```');

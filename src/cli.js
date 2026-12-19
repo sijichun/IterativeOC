@@ -8,7 +8,7 @@ function createProgram() {
 
   program
     .name('opencode-batch')
-    .description('Batch folder processor using OpenCode AI SDK')
+    .description('Batch folder processor using the OpenCode V2 client')
     .version('0.1.0');
 
   program

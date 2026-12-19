@@ -6,7 +6,7 @@ class CsvExporter {
     this.config = config;
     this.outputPath = null;
     this.headerWritten = false;
-    this.fieldnames = null;
+    this.fieldkeys = null;
     this.csvColumns = config.csvColumns || null;
   }
 
@@ -15,28 +15,26 @@ class CsvExporter {
     fs.writeFileSync(outputPath, '\ufeff', { encoding: 'utf-8' });
     this.outputPath = outputPath;
     this.headerWritten = false;
-    this.fieldnames = null;
+    this.fieldkeys = null;
+  }
+
+  labelFor(key) {
+    if (this.csvColumns && this.csvColumns[key] !== undefined) {
+      return this.csvColumns[key];
+    }
+    return key;
   }
 
   appendRow(row) {
     if (!this.headerWritten) {
-      this.fieldnames = this.getFieldnames([row]);
-      const headerLine = this.fieldnames.map(f => this.escapeCsv(f)).join(',') + '\n';
+      this.fieldkeys = this.getFieldKeys([row]);
+      const headerLine = this.fieldkeys.map(key => this.escapeCsv(this.labelFor(key))).join(',') + '\n';
       fs.appendFileSync(this.outputPath, headerLine, 'utf-8');
       this.headerWritten = true;
     }
 
-    const line = this.fieldnames.map(field => {
-      let originalKey = field;
-      if (this.csvColumns) {
-        for (const [k, v] of Object.entries(this.csvColumns)) {
-          if (v === field) {
-            originalKey = k;
-            break;
-          }
-        }
-      }
-      const value = row[originalKey] !== undefined ? row[originalKey] : '';
+    const line = this.fieldkeys.map(field => {
+      const value = row[field] !== undefined ? row[field] : '';
       return this.escapeCsv(value);
     }).join(',') + '\n';
 
@@ -51,25 +49,36 @@ class CsvExporter {
     return str;
   }
 
-  getFieldnames(results) {
+  getFieldKeys(results) {
     if (results.length === 0) return [];
 
     const first = results[0];
     const baseFields = ['folder_name', 'folder_path'];
-    const scoreFields = Object.keys(first).filter(
-      k => !baseFields.includes(k) && k !== 'error'
-    );
+    const keys = [];
+    const add = key => {
+      if (!keys.includes(key)) keys.push(key);
+    };
 
-    const fieldnames = [...baseFields, ...scoreFields];
+    baseFields.forEach(add);
+
+    if (this.config.outputFields) {
+      Object.keys(this.config.outputFields).forEach(add);
+    }
+
+    for (const key of Object.keys(first)) {
+      if (key === 'error') continue;
+      add(key);
+    }
+
     if ('error' in first) {
-      fieldnames.push('error');
+      add('error');
     }
 
-    if (this.csvColumns) {
-      return fieldnames.map(f => this.csvColumns[f] || f);
-    }
+    return keys;
+  }
 
-    return fieldnames;
+  getFieldnames(results) {
+    return this.getFieldKeys(results).map(key => this.labelFor(key));
   }
 
   export(results, outputPath = null) {

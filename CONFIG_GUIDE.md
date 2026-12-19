@@ -81,12 +81,12 @@ opencode serve
 
 | 配置项 | 类型 | 默认值 | 说明 |
 |--------|------|--------|------|
-| `agent` | string | `Build` | 使用的 Agent 名称。OpenCode 支持多种 Agent，如 Sisyphus、Oracle、Build 等 |
+| `agent` | string | `build` | 使用的 Agent 名称（OpenCode V2 内置 `build`、`plan` 等） |
 | `model` | string | `null` | 使用的 AI 模型，格式为 `提供商/模型名` |
 
 **示例：**
 ```yaml
-agent: Build
+agent: build
 model: anthropic/claude-3-5-sonnet-20241022
 # 或
 model: kimi/kimi-k2-6
@@ -202,50 +202,46 @@ retry_count: 3
 
 ---
 
-### 6. 结构化输出配置（重要）
+### 6. 输出字段配置（重要）
 
-| 配置项 | 类型 | 默认值 | 说明 |
-|--------|------|--------|------|
-| `structured_output` | object | `null` | JSON Schema，定义 AI 返回的数据结构。如果模型不支持 tool_choice，schema 会自动转换为文本 prompt 追加到用户 prompt 中 |
+旧版本需要分别维护 `structured_output.schema.properties`（字段类型、描述、必填）和 `csv_columns`（CSV 表头），同样的字段要写两遍。现在统一使用 `output_fields` 一次定义：
 
-这是实现**自动提取评分维度**的关键配置。
+| 字段 | 类型 | 说明 |
+|------|------|------|
+| 字段名（如 `format_score`） | object | 结果 JSON 的字段名 |
+| `type` | string | JSON 类型：`number` / `string` / `boolean` / `array` / `object` |
+| `description` | string | 字段名称/含义，既写入发送给 AI 的格式说明，也默认作为 CSV 列标题 |
+| `required` | boolean | 可选，默认 `true`；设为 `false` 表示非必填字段 |
+| `column` | string | 可选覆盖项；只有希望 CSV 表头与 `description` 不同时才需要设置 |
 
-**自动降级机制：**
-- 如果模型支持 `tool_choice`（如 Claude），`structured_output` 会通过 API 强制模型返回结构化 JSON
-- 如果模型**不支持** `tool_choice`（如 DeepSeek thinking mode），程序会自动将 JSON Schema 转换为人类可读的 prompt 文本，追加到用户 prompt 的尾部，要求模型按该格式返回 JSON
-- 因此，**无需手动注释掉 `structured_output`**，可以始终保留此配置
-
-**示例 - 评分四个维度：**
+**示例 - 评分四个维度并直接使用中文 `description` 作为 CSV 表头：**
 ```yaml
-structured_output:
-  type: json_schema
-  schema:
-    type: object
-    properties:
-      format_score:
-        type: number
-        description: 格式分数 (0-100)
-      prompt_effort_score:
-        type: number
-        description: Prompt 努力分数 (0-100)
-      core_prediction:
-        type: number
-        description: 核心预测分数 (0-100)
-      report_score:
-        type: number
-        description: 报告分数 (0-100)
-    required:
-      - format_score
-      - prompt_effort_score
-      - core_prediction
-      - report_score
+output_fields:
+  format_score:
+    type: number
+    description: 格式评分
+  prompt_effort_score:
+    type: number
+    description: Prompt努力评分
+  core_prediction:
+    type: number
+    description: 核心预测评分
+  report_score:
+    type: number
+    description: 报告评分
+  remark:
+    type: string
+    description: 备注
+    required: false
 ```
 
 **工作原理：**
-1. 程序将 `schema` 发送给 AI
-2. AI 必须返回符合该结构的 JSON 数据
+1. 程序根据 `output_fields` 自动生成 JSON Schema，并将格式要求追加到用户 prompt 尾部
+2. AI 返回符合该结构的 JSON 数据
 3. 程序自动解析 JSON，提取各个字段作为 CSV 列
-4. 如果 AI 返回不符合 schema，会自动重试（最多2次）
+4. CSV 列顺序与 `output_fields` 定义顺序一致
+
+> 兼容性：旧的 `structured_output` + `csv_columns` 写法仍然支持；当未配置 `output_fields` 时会按旧逻辑处理。
 
 **常见字段类型：**
 - `type: number` - 数字（整数或小数）
@@ -261,29 +257,29 @@ structured_output:
 | 配置项 | 类型 | 默认值 | 说明 |
 |--------|------|--------|------|
 | `output_csv` | string | `results.csv` | 输出 CSV 文件名 |
-| `csv_columns` | object | `null` | CSV 列名映射（英文 → 中文） |
+| `csv_columns` | object | `null` | 内置列（如 `folder_name`、`folder_path`、`error`）的表头映射；结果字段表头直接使用 `output_fields.<字段>.description`（或可选 `column`） |
 
 **示例：**
 ```yaml
 output_csv: results.csv
-
-# 列名映射：将内部字段名映射为 CSV 表头
-# 如果不设置，CSV 表头使用字段原名
+output_fields:
+  format_score:
+    type: number
+    description: 格式评分
+  report_score:
+    type: number
+    description: 报告评分
 
 csv_columns:
   folder_name: "文件夹名称"
   folder_path: "文件夹路径"
-  format_score: "格式评分"
-  prompt_effort_score: "Prompt努力评分"
-  core_prediction: "核心预测评分"
-  report_score: "报告评分"
 ```
 
 **CSV 输出示例：**
 ```csv
-文件夹名称,文件夹路径,格式评分,Prompt努力评分,核心预测评分,报告评分
-张三,/data/张三,85,90,78,88
-李四,/data/李四,92,85,90,91
+文件夹名称,文件夹路径,格式评分,报告评分
+张三,/data/张三,85,88
+李四,/data/李四,92,91
 ```
 
 ---
@@ -349,7 +345,7 @@ YAML 配置后面的 Markdown 内容就是**发送给 AI 的提示词模板**。
 
 ```markdown
 ---
-agent: Build
+agent: build
 model: anthropic/claude-3-5-sonnet-20241022
 base_url: http://localhost:4096
 extract: true
@@ -359,34 +355,23 @@ extract_extensions:
 auto_approve: true
 timeout: 300
 output_csv: results.csv
-structured_output:
-  type: json_schema
-  schema:
-    type: object
-    properties:
-      format_score:
-        type: number
-        description: 格式分数 (0-100)
-      code_quality:
-        type: number
-        description: 代码质量 (0-100)
-      report_score:
-        type: number
-        description: 报告分数 (0-100)
-      comments:
-        type: string
-        description: 评语
-    required:
-      - format_score
-      - code_quality
-      - report_score
+output_fields:
+  format_score:
+    type: number
+    description: 格式评分
+  code_quality:
+    type: number
+    description: 代码质量
+  report_score:
+    type: number
+    description: 报告评分
+  comments:
+    type: string
+    description: 评语
+    required: false
 csv_columns:
   folder_name: "学生姓名"
   folder_path: "文件夹路径"
-  format_score: "格式评分"
-  code_quality: "代码质量"
-  report_score: "报告评分"
-  comments: "评语"
 ---
 
 # 作业评分
@@ -440,7 +425,7 @@ include_patterns:
 CSV 列顺序固定为：
 1. `folder_name`
 2. `folder_path`
-3. structured_output 中定义的属性（按定义顺序）
+3. `output_fields` 中定义的字段（按定义顺序，旧配置为 `structured_output` 属性）
 4. `error`（如果出错）
 
 ### Q5: 如何处理嵌套压缩包？

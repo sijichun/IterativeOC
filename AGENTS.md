@@ -2,15 +2,17 @@
 
 ## Project Type
 
-Node.js CLI tool for batch-processing folders through the OpenCode AI SDK.
+Node.js CLI tool for batch-processing folders through the OpenCode V2 client.
 
 ## Key Architecture Points
 
 - **No build step**: plain Node.js CommonJS, run directly with `node`
-- **SDK is ESM-only**: `@opencode-ai/sdk` must be loaded via `await import()` inside async functions (see `src/agentRunner.js`)
+- **Client is ESM-only**: `@opencode/client` must be loaded via `await import()` inside async functions (see `src/agentRunner.js`)
+- **OpenCode V2 API**: uses `client.session.create/prompt/context/wait/remove`, `client.permission.reply`, `client.session.form.cancel`, and `client.event.subscribe` (event `permission.asked` / `form.created`)
 - **Config format**: YAML frontmatter + Markdown body (see `config.example.md`)
   - `---` to `---` = YAML metadata (server URL, model, extraction settings, etc.)
   - After second `---` = Markdown prompt template sent to the AI
+  - Result schema and CSV headers are defined together in `output_fields` (`type`, `description`, `required`; optional `column` override); `description` is reused as CSV header; legacy `structured_output` + `csv_columns` remain supported
 - **Entry points**:
   - CLI: `bin/opencode-batch.js`
   - Programmatic: `src/index.js` exports `BatchProcessor`, `parseConfig`, `createProgram`
@@ -40,20 +42,24 @@ The config file (e.g., `config.example.md`) is a single file with two parts:
 Critical YAML fields:
 - `base_url` — OpenCode server address (default: `http://localhost:4096`)
 - `username` / `password` — HTTP Basic Auth credentials if server is protected
-- `agent` — defaults to `Build`
+- `agent` — defaults to `build`
 - `model` — format: `provider/modelID`, e.g. `anthropic/claude-3-5-sonnet-20241022`
-- `structured_output` — JSON Schema object that forces the AI to return parseable JSON
-- `auto_approve` — defaults to `true`, automatically approves all Agent permission requests via event stream
+- `output_fields` — defines result fields and CSV columns together (`type`, `description` reused as CSV header, `required`, optional `column` override)
+- `structured_output` / `csv_columns` — legacy alternatives still accepted
+- `auto_approve` — defaults to `true`, applies permissive session rules and auto-replies to permission requests
 - `timeout` — per-folder prompt timeout in seconds (default: 300)
 - `delay_between_folders` — seconds to wait between folders (default: 0), useful for avoiding provider rate limits
 - `retry_count` — number of retries on failure (default: 0), waits 10s between retries
 - `extract` / `extract_extensions` — controls automatic archive extraction
 
-## SDK Integration Notes
+## Client Integration Notes
 
-- The `@opencode-ai/sdk` client is created lazily inside `AgentRunner.init()` using dynamic ESM import
-- Permission auto-approval subscribes to server events via `client.event.subscribe()` and responds with `client.postSessionIdPermissionsPermissionId()`
-- HTTP Basic Auth is passed through `createOpencodeClient({ headers: { Authorization: "Basic ..." } })`
+- The `@opencode/client` client is created lazily inside `AgentRunner.init()` using dynamic ESM import (`OpenCode.make({ baseUrl, headers })`)
+- Prompting is async in V2: `session.prompt({ sessionID, text })` admits the input, `session.wait({ sessionID })` waits for idle, then `session.context({ sessionID })` returns the messages to parse
+- Sessions are removed with `session.remove({ sessionID })`
+- Permission auto-approval creates sessions with permissive `permissions` rules and subscribes to server events via `client.event.subscribe({ types: ['permission.asked', 'form.created'] })`, replying with `client.permission.reply({ sessionID, requestID, decision })` and cancelling forms via `session.form.cancel`
+- HTTP Basic Auth is passed through `OpenCode.make({ headers: { Authorization: "Basic ..." } })`
+- Node 18 compatibility: `Promise.withResolvers` is polyfilled in `src/agentRunner.js` before loading the client
 
 ## File Structure
 
@@ -81,9 +87,8 @@ This means the client cannot reach the OpenCode server:
 3. **Check firewall/proxy**: ensure no network blocks between client and server
 4. **Use `--debug`**: run with `--debug` flag to see detailed error information
 
-### Empty responses or "tool_choice" errors
+### Empty responses or JSON parsing issues
 
-Some models (e.g., DeepSeek thinking mode) do not support `structured_output` via tool_choice.
-The tool now automatically converts the JSON Schema into a text prompt appended to the user
-prompt, so you do **not** need to remove or comment out `structured_output`. It works for
-both models that support structured output and those that don't.
+OpenCode V2 does not expose the old `format`/tool_choice structured output field on session prompts.
+The tool converts `output_fields` (or legacy `structured_output` schema) into a text prompt appended
+to the user prompt and parses the final assistant message as JSON, so it works for all models.

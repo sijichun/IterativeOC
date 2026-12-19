@@ -1,7 +1,7 @@
 {
   "name": "opencode-batch",
   "version": "0.1.0",
-  "description": "Batch folder processor using OpenCode AI SDK",
+  "description": "Batch folder processor using the OpenCode V2 client",
   "main": "src/index.js",
   "bin": {
     "opencode-batch": "./bin/opencode-batch.js"
@@ -10,11 +10,16 @@
     "start": "node bin/opencode-batch.js",
     "test": "echo \"Error: no test specified\" && exit 1"
   },
-  "keywords": ["opencode", "batch", "grading", "ai"],
+  "keywords": [
+    "opencode",
+    "batch",
+    "grading",
+    "ai"
+  ],
   "author": "",
   "license": "MIT",
   "dependencies": {
-    "@opencode-ai/sdk": "latest",
+    "@opencode/client": "^2.6.4",
     "adm-zip": "^0.5.12",
     "chalk": "^4.1.2",
     "commander": "^12.0.0",

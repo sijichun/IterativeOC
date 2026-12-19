@@ -1,5 +1,5 @@
 ---
-agent: Build
+agent: build
 model: anthropic/claude-3-5-sonnet-20241022
 base_url: http://localhost:4096
 username: opencode
@@ -17,35 +17,22 @@ timeout: 300
 delay_between_folders: 0
 retry_count: 0
 output_csv: results.csv
-structured_output:
-  type: json_schema
-  schema:
-    type: object
-    properties:
-      format_score:
-        type: number
-        description: Format score (0-100)
-      prompt_effort_score:
-        type: number
-        description: Prompt effort score (0-100)
-      core_prediction:
-        type: number
-        description: Core prediction result score (0-100)
-      report_score:
-        type: number
-        description: Report score (0-100)
-    required:
-      - format_score
-      - prompt_effort_score
-      - core_prediction
-      - report_score
+output_fields:
+  format_score:
+    type: number
+    description: Format Score
+  prompt_effort_score:
+    type: number
+    description: Prompt Effort
+  core_prediction:
+    type: number
+    description: Core Prediction
+  report_score:
+    type: number
+    description: Report Score
 csv_columns:
   folder_name: "Folder Name"
   folder_path: "Folder Path"
-  format_score: "Format Score"
-  prompt_effort_score: "Prompt Effort"
-  core_prediction: "Core Prediction"
-  report_score: "Report Score"
 ---
 
 # Prompts
